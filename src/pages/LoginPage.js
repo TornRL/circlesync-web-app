@@ -12,9 +12,24 @@ function LoginPage() {
   const [password, setPassword] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [businessName, setBusinessName] = useState('');
+  const [businessCategory, setBusinessCategory] = useState('Workshops');
   const [isSignUp, setIsSignUp] = useState(false);
+  const [userType, setUserType] = useState('user');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const businessCategories = [
+    'Workshops',
+    'Art & Design',
+    'Music & Dance',
+    'Technology',
+    'Sports & Fitness',
+    'Food & Cooking',
+    'Business & Networking',
+    'Personal Development',
+    'Other'
+  ];
 
   const handleAuth = async (e) => {
     e.preventDefault();
@@ -23,24 +38,44 @@ function LoginPage() {
 
     try {
       if (isSignUp) {
-        // Check if names are provided for sign up
-        if (!firstName.trim() || !lastName.trim()) {
+        if (userType === 'user' && (!firstName.trim() || !lastName.trim())) {
           setError('Please enter your first and last name');
           setLoading(false);
           return;
         }
 
-        // Create user account
+        if (userType === 'business' && !businessName.trim()) {
+          setError('Please enter your business name');
+          setLoading(false);
+          return;
+        }
+
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         
-        // Store user profile in Firestore
-        await addDoc(collection(db, 'users'), {
-          userId: userCredential.user.uid,
-          email: email,
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
-          createdAt: new Date(),
-        });
+        if (userType === 'user') {
+          await addDoc(collection(db, 'users'), {
+            userId: userCredential.user.uid,
+            email: email,
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
+            userType: 'user',
+            createdAt: new Date(),
+          });
+        } else {
+          // Business signup with default images
+          await addDoc(collection(db, 'businesses'), {
+            userId: userCredential.user.uid,
+            email: email,
+            businessName: businessName.trim(),
+            category: businessCategory,
+            userType: 'business',
+            banner: 'https://www.fujifilm.com/fbhk/-/media/fbhk/5,-d-,-company/company/welcome-pack/banner1a.jpg?h=440&w=1200&la=en&hash=F05537C209EF61B1073EB57F776A1A2B',
+            logo: 'https://static.vecteezy.com/system/resources/thumbnails/060/467/692/small_2x/default-user-avatar-minimalist-black-silhouette-profile-picture-generic-person-vector.jpg',
+            isPublic: true,
+            eventCount: 0,
+            createdAt: new Date(),
+          });
+        }
       } else {
         await signInWithEmailAndPassword(auth, email, password);
       }
@@ -51,6 +86,12 @@ function LoginPage() {
     }
   };
 
+  const handleToggleSignUp = () => {
+    setIsSignUp(!isSignUp);
+    setUserType('user');
+    setError('');
+  };
+
   return (
     <div className="auth-container">
       <div className="auth-box">
@@ -59,25 +100,68 @@ function LoginPage() {
         
         {error && <div className="error-message">{error}</div>}
         
+        {isSignUp && (
+          <div className="user-type-selector">
+            <button
+              type="button"
+              className={`type-btn ${userType === 'user' ? 'active' : ''}`}
+              onClick={() => setUserType('user')}
+            >
+              👤 Individual
+            </button>
+            <button
+              type="button"
+              className={`type-btn ${userType === 'business' ? 'active' : ''}`}
+              onClick={() => setUserType('business')}
+            >
+              🏢 Business
+            </button>
+          </div>
+        )}
+        
         <form onSubmit={handleAuth}>
-          {isSignUp && (
+          {isSignUp && userType === 'user' && (
             <>
               <input
                 type="text"
                 placeholder="First Name"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
-                required={isSignUp}
+                required
               />
               <input
                 type="text"
                 placeholder="Last Name"
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
-                required={isSignUp}
+                required
               />
             </>
           )}
+
+          {isSignUp && userType === 'business' && (
+            <>
+              <input
+                type="text"
+                placeholder="Business Name"
+                value={businessName}
+                onChange={(e) => setBusinessName(e.target.value)}
+                required
+              />
+              <select
+                value={businessCategory}
+                onChange={(e) => setBusinessCategory(e.target.value)}
+                className="category-select"
+              >
+                {businessCategories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+
           <input
             type="email"
             placeholder="Email"
@@ -102,7 +186,7 @@ function LoginPage() {
           <button
             type="button"
             className="toggle-btn"
-            onClick={() => setIsSignUp(!isSignUp)}
+            onClick={handleToggleSignUp}
           >
             {isSignUp ? 'Login' : 'Sign Up'}
           </button>
